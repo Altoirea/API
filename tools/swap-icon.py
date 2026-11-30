@@ -15,7 +15,7 @@ import pathlib
 import re
 import sys
 
-BASE = "https://gh-proxy.org/https://raw.githubusercontent.com/tao200672/API/main/icons/"
+BASE = "https://gh-proxy.org/https://raw.githubusercontent.com/Altoirea/API/main/icons/"
 ICON_A = BASE + "kishuto-live.gif"    # 第 1、3、5… 天：白发骑士少女
 ICON_B = BASE + "kishuto-live2.gif"   # 第 2、4、6… 天：手绘 Saber
 START = datetime.date(2026, 11, 30)
