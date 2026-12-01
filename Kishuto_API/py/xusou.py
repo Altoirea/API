@@ -80,6 +80,36 @@ TV_UA = ("Mozilla/5.0 (Linux; U; Android 12; zh-cn; V2238A Build/V417IR) "
 DART_UA = "Dart/2.19(dart:io)"
 WOGG_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKlt/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36"
 
+
+# ===== 剧名清洗：去掉 emoji / 年份 / 集数状态 / 清晰度标签，只留影视名 =====
+_EMOJI_RE = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u200D\u20E3]+")
+_BRACKET_RE = re.compile(r"[【\[〖][^】\]〗]{0,24}[】\]〗]|[（(][^）)]{0,16}[）)]")
+_STATUS_RE = re.compile(r"\s*更(?:新)?(?:至)?\s*\d+\s*(?:集|话|期)?")
+_TAG_RE = re.compile(r"4K|8K|2160P|1080P|杜比视界", re.I)          # 清晰度标签：无条件删
+_TAG2_RE = re.compile(
+    r"(?:(?<=[\s\d])|^)(?:HDR|国语|粤语|双语|中字|高清|蓝光|全集|完结|已完结|抢先版|TC|HD)"
+    r"(?=$|[\s·\-—_|/])", re.I)
+
+
+def clean_title(s):
+    if not s:
+        return ""
+    s = str(s).replace("\u00a0", " ")
+    s = _EMOJI_RE.sub("", s)
+    s = re.sub(r"[（(]\s*(?:19|20)\d{2}\s*[)）]", "", s)      # 先干单独年份括号
+    s = _BRACKET_RE.sub("", s)                                # 再干【25集完结】（更192）
+    s = _STATUS_RE.sub("", s)
+    s = _TAG_RE.sub("", s)
+    s = _TAG2_RE.sub("", s)
+    s = re.sub(r"\s+", " ", s).strip(" ·-—_|/")
+    return s or str(s).strip()
+
+
+# 官网首页版块（顺序与官网一致）；每块 16 部，自带海报
+HOME_CATS = [("dianshiju", "电视剧"), ("duanju", "短剧"), ("dongman", "动漫"),
+             ("dianying", "电影"), ("zongyi", "综艺")]
+HOME_CAT_MAP = dict(HOME_CATS)
+
 VIDEO_EXT = ('.mp4', '.mkv', '.ts', '.iso', '.rmvb', '.avi', '.mov', '.mpeg', '.mpg',
              '.wmv', '.3gp', '.asf', '.m4v', '.flv', '.vob', '.strm', '.tp', '.f4v',
              '.webm', '.m2ts', '.ogv')
@@ -1582,6 +1612,74 @@ class Spider(Spider):
                     out[v["disk_type"]] = v["url"]
         return out
 
+    def _clean_name(self, s):
+        return clean_title(s)
+
+    def _home_html(self):
+        """官网首页 HTML（版块列表是服务端直出的，自带海报，缓存 15 分钟）"""
+        ent = getattr(self, "_home_ent", None)
+        if ent and time.time() - ent[1] < 900:
+            return ent[0]
+        h = ""
+        try:
+            r = requests.get(self.SITE_URL + "/", timeout=12, headers={
+                "User-Agent": PC_UA, "Referer": self.SITE_URL + "/"})
+            h = r.text or ""
+        except Exception:
+            h = ""
+        self._home_ent = (h, time.time())
+        return h
+
+    def _home_blocks(self):
+        """解析首页五个版块 -> {"电视剧": [{"t": 剧名, "pic": 海报}, ...]}"""
+        ent = getattr(self, "_blk_ent", None)
+        if ent and time.time() - ent[1] < 900:
+            return ent[0]
+        out = {}
+        h = self._home_html()
+        for b in (re.split(r'<div class="block">', h)[1:] if h else []):
+            m = re.search(r'<div class="nav">\s*([^<]{1,12})', b)
+            nav = (m.group(1).strip() if m else "")
+            if not nav:
+                continue
+            items, seen = [], set()
+            for a in re.finditer(
+                    r'<a\s+href="/s/([^"]+?)\.html"[\s\S]{0,800}?<img src="([^"]+)"[\s\S]{0,600}?<p>([^<]+)</p>', b):
+                pic = a.group(2).replace("&amp;", "&").strip()
+                t = clean_title(a.group(3)) or a.group(3).strip()
+                if not t or t in seen:
+                    continue
+                seen.add(t)
+                items.append({"t": t, "pic": pic})
+            if items:
+                out[nav] = items
+        self._blk_ent = (out, time.time())
+        return out
+
+    def _pic_map(self):
+        """剧名 -> 海报（首页版块合计约 80 张，用于给 API 列表补图）"""
+        m = getattr(self, "_pics", None)
+        if isinstance(m, dict):
+            return m
+        m = {}
+        for items in (self._home_blocks() or {}).values():
+            for it in items:
+                m.setdefault(it["t"], it["pic"])
+        self._pics = m
+        return m
+
+    def _vod_home(self, it):
+        """首页版块项 -> vod（无 id，按名字在详情里找资源）"""
+        name, pic = it.get("t") or "", it.get("pic") or ""
+        enc = base64.urlsafe_b64encode(
+            json.dumps([name, pic], ensure_ascii=False).encode("utf-8")).decode("utf-8").rstrip("=")
+        vid = "xusou@q" + enc
+        try:
+            self._title_cache[vid] = name
+        except Exception:
+            pass
+        return {"vod_id": vid, "vod_name": name, "vod_pic": pic, "vod_remarks": ""}
+
     def _vod_from_item(self, it):
         lk = self._links_dict(it)
         mark = ""
@@ -1589,50 +1687,84 @@ class Spider(Spider):
             if lk.get(k):
                 mark = label
                 break
-        upd = (it.get("updated_at") or "")[:10]
-        name = it.get("name") or it.get("canonical_name") or ""
+        name = clean_title(it.get("canonical_name") or it.get("name") or "")
         vid = "xusou@i%s" % it.get("id")
         try:
             self._title_cache[vid] = name
         except Exception:
             pass
-        return {"vod_id": vid, "vod_name": name, "vod_pic": "",
-                "vod_remarks": (mark + (" · " + upd if upd else "")).strip()}
+        return {"vod_id": vid, "vod_name": name,
+                "vod_pic": (self._pic_map() or {}).get(name, ""),
+                "vod_remarks": mark}
 
     # ---------- 首页 / 分类 ----------
     def homeContent(self, filter):
-        classes = [
-            {"type_id": "recent", "type_name": "🔥最近更新"},
-            {"type_id": "tv", "type_name": "剧集"},
-            {"type_id": "movie", "type_name": "电影"},
-            {"type_id": "other", "type_name": "其他"},
-        ]
+        classes = [{"type_id": "daily", "type_name": "每日更新"}]
+        for tid, nm in HOME_CATS:
+            classes.append({"type_id": tid, "type_name": nm})
+        classes += [{"type_id": "tv", "type_name": "剧集大全"},
+                    {"type_id": "movie", "type_name": "电影大全"},
+                    {"type_id": "other", "type_name": "其他资源"}]
         res = {"class": classes}
         if filter:
-            res["filters"] = {"recent": [{"key": "days", "name": "范围", "value": [
+            res["filters"] = {"daily": [{"key": "days", "name": "范围", "value": [
                 {"n": "1天", "v": "1"}, {"n": "3天", "v": "3"},
                 {"n": "7天", "v": "7"}, {"n": "30天", "v": "30"}]}]}
         return res
 
     def homeVideoContent(self):
-        items = self._api_items(self._api_get({"recent": 3}, ttl=600))
-        return {"list": [self._vod_from_item(i) for i in items if self._links_dict(i)]}
+        """首页推荐：直接用官网版块（海报齐全），不足时用 API 补齐"""
+        blocks = self._home_blocks() or {}
+        vods, seen = [], set()
+        for _tid, nm in HOME_CATS:
+            for it in (blocks.get(nm) or [])[:8]:
+                if it["t"] in seen:
+                    continue
+                seen.add(it["t"])
+                vods.append(self._vod_home(it))
+        if len(vods) < 12:
+            for i in self._api_items(self._api_get({"recent": 3}, ttl=600)):
+                if self._has_free(self._links_dict(i)):
+                    vods.append(self._vod_from_item(i))
+        return {"list": vods[:30]}
+
+    @staticmethod
+    def _has_free(lk):
+        """只留能免登播的：夸克 / UC / 123（百度、迅雷等要登录转存，进来也是白点）"""
+        return bool(lk.get("quark") or lk.get("uc") or lk.get("123"))
+
+    def _api_cat(self, tid, pg):
+        pg = max(1, int(pg or 1))
+        data = self._api_get({"all": 1, "type": tid, "page": pg, "per_page": 30}, ttl=300)
+        vods = [self._vod_from_item(i) for i in self._api_items(data) if self._has_free(self._links_dict(i))]
+        return {"list": vods, "page": pg,
+                "pagecount": pg + 1 if len(vods) >= 30 else pg,
+                "limit": 30, "total": 999999}
 
     def categoryContent(self, tid, pg, filter, extend):
+        tid = str(tid)
         pg = int(pg or 1)
-        if str(tid) == "recent":
+        if tid == "daily":
             try:
                 days = int((extend or {}).get("days") or 3)
             except Exception:
                 days = 3
             items = self._api_items(self._api_get({"recent": min(30, max(1, days))}, ttl=600))
-            vods = [self._vod_from_item(i) for i in items if self._links_dict(i)]
+            vods = [self._vod_from_item(i) for i in items if self._has_free(self._links_dict(i))]
             return {"list": vods, "page": 1, "pagecount": 1, "limit": len(vods), "total": len(vods)}
-        data = self._api_get({"all": 1, "type": tid, "page": pg, "per_page": 30}, ttl=300)
-        items = self._api_items(data)
-        vods = [self._vod_from_item(i) for i in items if self._links_dict(i)]
-        return {"list": vods, "page": pg, "pagecount": 999 if len(vods) >= 30 else pg,
-                "limit": 30, "total": 999999}
+        nm = HOME_CAT_MAP.get(tid)
+        if nm:
+            items = (self._home_blocks() or {}).get(nm) or []
+            if pg == 1 and items:
+                vods = [self._vod_home(x) for x in items]
+                return {"list": vods, "page": 1, "pagecount": 1, "limit": len(vods), "total": len(vods)}
+            # 官网版块只有 16 部；电视剧/电影第 2 页起退回 API 继续翻，其余到这就没了
+            if tid == "dianshiju":
+                return self._api_cat("tv", pg - 1)
+            if tid == "dianying":
+                return self._api_cat("movie", pg - 1)
+            return {"list": [], "page": pg, "pagecount": pg, "limit": 0, "total": 0}
+        return self._api_cat(tid, pg)
 
     # ---------- 搜索 ----------
     def _sse_search(self, key, is_type, deadline=2.5):
@@ -1715,6 +1847,42 @@ class Spider(Spider):
         title = (getattr(self, "_title_cache", {}) or {}).get(vid, "")
         pans, content = {}, ""
 
+        if body.startswith("q"):
+            # 首页版块项只有名字没有 id：先查官方资源库，查不到再走全网搜转存
+            try:
+                raw = base64.urlsafe_b64decode(
+                    body[1:] + "=" * (-len(body[1:]) % 4)).decode("utf-8")
+                arr = json.loads(raw)
+                name, pic = arr[0], arr[1]
+            except Exception:
+                name, pic = title, ""
+            name = name or title
+            title = title or name
+            it = self._find_item(name)
+            if it:
+                lk = self._links_dict(it)
+                if lk.get("quark"):
+                    pans["夸克"] = [lk["quark"]]
+                if lk.get("uc"):
+                    pans["UC"] = [lk["uc"]]
+                if lk.get("123"):
+                    pans["123"] = [lk["123"]]
+                content = "资源更新：%s\n来源：许搜（%s）" % (it.get("updated_at") or "-", self.SITE_URL)
+            else:
+                hit = self._sse_pick(name)
+                if hit:
+                    url = self._transfer(hit[0], hit[1])
+                    if "pan.quark.cn" in url:
+                        pans["夸克"] = [url]
+                    elif "drive.uc.cn" in url:
+                        pans["UC"] = [url]
+                content = "来源：许搜全网搜（%s）" % self.SITE_URL
+            if not pans:
+                return {"list": [{"vod_id": vid, "vod_name": title or name, "vod_pic": pic,
+                                  "vod_play_from": "提示",
+                                  "vod_play_url": "该片暂无夸克/UC 免登线路，返回换一部试试$none"}]}
+            return {"list": [self._build_vod(vid, title or name, pic, content, pans)]}
+
         if body.startswith("i"):
             rid = body[1:]
             d = self._api_get({"id": rid}, ttl=3600)
@@ -1751,6 +1919,33 @@ class Spider(Spider):
                               "vod_play_from": "提示",
                               "vod_play_url": "该资源暂无夸克/UC 免登线路（可能只有百度盘）$none"}]}
         return {"list": [self._build_vod(vid, title or "许搜资源", "", content, pans)]}
+
+    def _find_item(self, name):
+        """在官方资源库里按剧名找一条带夸克/UC 的记录（精确优先，其次包含）"""
+        if not name:
+            return None
+        d = self._api_get({"search": name, "page": 1, "per_page": 20}, ttl=1800)
+        items = [i for i in self._api_items(d) if self._has_free(self._links_dict(i))]
+        if not items:
+            return None
+        for i in items:
+            if clean_title(i.get("canonical_name") or i.get("name") or "") == name:
+                return i
+        for i in items:
+            cn = clean_title(i.get("canonical_name") or i.get("name") or "")
+            if cn and (name in cn or cn in name):
+                return i
+        return None
+
+    def _sse_pick(self, name):
+        """全网搜兜底：挑标题最接近的一条（短剧/综艺多在这个池子里）"""
+        try:
+            for tok, ttl2, _line in self._sse_search(name, 0, deadline=4.0):
+                if name and (name in ttl2 or ttl2 in name):
+                    return tok, ttl2
+        except Exception:
+            pass
+        return None
 
     def _vod_pan_links(self, real_id):
         ent = self._link_cache.get(real_id)
