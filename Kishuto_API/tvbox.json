@@ -111,7 +111,7 @@
       "key": "xusou",
       "name": "⓿许搜〖网盘〗",
       "type": 3,
-      "api": "https://gh-proxy.org/https://raw.githubusercontent.com/Altoirea/API/main/Kishuto_API/py/xusou.py?v=20261202b",
+      "api": "https://gh-proxy.org/https://raw.githubusercontent.com/Altoirea/API/main/Kishuto_API/py/xusou.py?v=20261202c",
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 1,
@@ -124,7 +124,7 @@
         "accel_thread": "96",
         "fast": "1"
       },
-      "timeout": 20,
+      "timeout": 25,
       "group": "网盘"
     },
     {

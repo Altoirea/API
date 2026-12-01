@@ -1596,6 +1596,134 @@ def maccms_category(site, tid, pg, extend):
 
 
 # ---------------------------------------------------------------------------
+# 配置中心（csp_Config）的网盘账号
+# ---------------------------------------------------------------------------
+# 影视野的「配置中心」扫码登录后不写数据库，而是把 cookie 明文落到外部存储：
+#   jar 里 merge/m/k.b() = new File(Environment.getExternalStorageDirectory(), "TVBox")
+#   /sdcard/TVBox/quark_cookie.txt  uc_cookie.txt  baidu.txt  xunlei.txt
+#   guangya.txt  cloud189.txt  cloud123.txt  aliyun.txt  bili_cookie.txt  uc_token.txt
+# 这些是公共文件，本插件与 jar 同 uid 运行，open() 就能读 —— 不必须是 Java 类。
+PAN_CK_FILE = {
+    "quark": "quark_cookie.txt",
+    "uc": "uc_cookie.txt",
+    "uc_token": "uc_token.txt",
+    "baidu": "baidu.txt",
+    "xunlei": "xunlei.txt",
+    "guangya": "guangya.txt",
+    "189": "cloud189.txt",
+    "123": "cloud123.txt",
+    "ali": "aliyun.txt",
+    "bili": "bili_cookie.txt",
+}
+
+_CFG_DIRS = None
+
+
+def _app_pkgs():
+    """当前 App 包名：Android 11+ 部分机型会把 TVBox 目录放到应用私有路径"""
+    out = []
+    try:
+        with open("/proc/self/cmdline", "rb") as f:
+            p = (f.read() or b"").split(b"\x00")[0].decode("utf-8", "ignore").strip()
+        if p and "." in p and ":" not in p:
+            out.append(p)
+    except Exception:
+        pass
+    for p in list(sys.path)[:24]:
+        m = re.search(r"/data/(?:user/\d+|data)/([A-Za-z0-9_.]+)/", str(p))
+        if m and m.group(1) not in out:
+            out.append(m.group(1))
+    return out
+
+
+def _cfg_dirs():
+    global _CFG_DIRS
+    if _CFG_DIRS is not None:
+        return _CFG_DIRS
+    ds = ["/storage/emulated/0/TVBox", "/sdcard/TVBox", "/storage/self/primary/TVBox"]
+    for pkg in _app_pkgs():
+        ds += [
+            "/data/data/%s/files/TVBox" % pkg,
+            "/data/user/0/%s/files/TVBox" % pkg,
+            "/storage/emulated/0/Android/data/%s/files/TVBox" % pkg,
+        ]
+    _CFG_DIRS = ds
+    return ds
+
+
+def _clean_cookie(s):
+    s = (s or "").strip().strip("\ufeff")
+    s = re.sub(r"^\s*(?:cookie|Cookie)\s*[:=]\s*", "", s)
+    return s.strip().strip(";").strip()
+
+
+def _parse_cookie_text(txt):
+    """兼容三种存法：纯 cookie 字符串 / 被换行拆开的长串 / JSON（CookieJar 的 a、b、c 字段）"""
+    t = (txt or "").strip().lstrip("\ufeff")
+    if not t:
+        return ""
+    if t[0] in "{[":
+        try:
+            j = json.loads(t)
+        except Exception:
+            j = None
+        if isinstance(j, dict):
+            for k in ("cookie", "c", "value", "cookieStr", "cookie_str"):
+                v = j.get(k)
+                if isinstance(v, str) and v.strip():
+                    return _clean_cookie(v)
+            return ""
+        if isinstance(j, list):
+            parts = []
+            for x in j:
+                if isinstance(x, str):
+                    parts.append(x)
+                elif isinstance(x, dict):
+                    for k in ("cookie", "c", "value"):
+                        if isinstance(x.get(k), str) and x[k].strip():
+                            parts.append(x[k])
+                            break
+            return "; ".join(_clean_cookie(p) for p in parts if _clean_cookie(p))
+        return ""
+    lines = [x.strip() for x in t.replace("\r", "\n").split("\n") if x.strip()]
+    if not lines:
+        return ""
+    # 一律拼回去：cookie 被编辑器/粘贴换行拆开是常态，截断会丢一半字段
+    buf = ""
+    for x in lines:
+        if buf and not buf.endswith(";"):
+            buf += ";"
+        buf += x
+    return _clean_cookie(buf)
+
+
+def pan_cookie(kind):
+    """读配置中心里对应网盘的 cookie，读不到返回空串"""
+    name = PAN_CK_FILE.get(kind)
+    if not name:
+        return ""
+    for d in _cfg_dirs():
+        p = os.path.join(d, name)
+        try:
+            if not os.path.isfile(p):
+                continue
+            with open(p, "rb") as f:
+                raw = f.read(1024 * 512)
+        except Exception:
+            continue
+        if not raw:
+            continue
+        try:
+            txt = raw.decode("utf-8-sig")
+        except Exception:
+            txt = raw.decode("gbk", "ignore")
+        ck = _parse_cookie_text(txt)
+        if ck:
+            return ck
+    return ""
+
+
+# ---------------------------------------------------------------------------
 # 单站 Spider
 # ---------------------------------------------------------------------------
 class Spider(Spider):
@@ -1658,9 +1786,11 @@ class Spider(Spider):
                         if str(k).lower() == n and isinstance(v, str) and v.strip():
                             return v.strip()
             return ""
-        uc_ck = _ck("uc_cookie", "uc", "UC", "cookie_uc", "UC_cookie", "cookie")
-        qk_ck = _ck("quark_cookie", "quark", "夸克", "cookie_quark", "Quark_cookie", "cookie")
-        bd_ck = _ck("baidu_cookie", "baidu", "百度", "cookie_baidu", "Baidu_cookie", "bd_cookie")
+        # 配置中心（csp_Config）优先：扫码登录后它把 cookie 写成 /sdcard/TVBox/*.txt
+        uc_ck = pan_cookie("uc") or _ck("uc_cookie", "uc", "UC", "cookie_uc", "UC_cookie", "cookie")
+        qk_ck = pan_cookie("quark") or _ck("quark_cookie", "quark", "夸克", "cookie_quark", "Quark_cookie", "cookie")
+        bd_ck = pan_cookie("baidu") or _ck("baidu_cookie", "baidu", "百度", "cookie_baidu", "Baidu_cookie", "bd_cookie")
+        self._ck_src = {"uc": bool(uc_ck), "quark": bool(qk_ck), "baidu": bool(bd_ck)}
         self.uc = UCDrive(uc_ck)
         self.quark = QuarkDrive(qk_ck)
         self.baidu = BaiduDrive(bd_ck)
@@ -1871,8 +2001,8 @@ class Spider(Spider):
 
     @staticmethod
     def _has_free(lk):
-        """只留能免登播的：夸克 / UC / 123（百度、迅雷等要登录转存，进来也是白点）"""
-        return bool(lk.get("quark") or lk.get("uc") or lk.get("123") or lk.get("baidu"))
+        """只要有网盘链接就保留 —— 许搜给几种网盘，线路里就显示几种"""
+        return bool(lk)
 
     def _api_cat(self, tid, pg):
         pg = max(1, int(pg or 1))
@@ -2009,6 +2139,7 @@ class Spider(Spider):
                     pans["123"] = [lk["123"]]
                 if lk.get("baidu"):
                     pans["百度"] = [lk["baidu"]]
+                self._fill_extra(pans, lk)
                 content = "资源更新：%s\n来源：许搜（%s）" % (it.get("updated_at") or "-", self.SITE_URL)
             else:
                 hit = self._sse_pick(name)
@@ -2022,7 +2153,7 @@ class Spider(Spider):
             if not pans:
                 return {"list": [{"vod_id": vid, "vod_name": title or name, "vod_pic": pic,
                                   "vod_play_from": "提示",
-                                  "vod_play_url": "该片暂无夸克/UC 免登线路，返回换一部试试$none"}]}
+                                  "vod_play_url": "该片暂无可用网盘线路，返回换一部试试$none"}]}
             return {"list": [self._build_vod(vid, title or name, pic, content, pans)]}
 
         if body.startswith("i"):
@@ -2040,6 +2171,7 @@ class Spider(Spider):
                     pans["123"] = [lk["123"]]
                 if lk.get("baidu"):
                     pans["百度"] = [lk["baidu"]]
+                self._fill_extra(pans, lk)
                 content = "资源更新：%s\n来源：许搜（%s）" % (it.get("updated_at") or "-", self.SITE_URL)
         else:
             # t0@<b64token> / t3@<b64token>
@@ -2237,6 +2369,24 @@ class Spider(Spider):
                 return int(m.group(1))
         return idx
 
+    PAN_LABEL = {
+        "115": "115", "xunlei": "迅雷", "tianyi": "天翼", "cloud189": "天翼",
+        "aliyun": "阿里", "ali": "阿里", "mobile": "移动", "yun139": "移动",
+        "guangya": "光鸭", "uc": "UC", "quark": "夸克", "baidu": "百度", "123": "123",
+    }
+
+    def _fill_extra(self, pans, lk):
+        """UC/夸克/123/百度 之外的网盘（115、迅雷、天翼、阿里、移动…）也记下来，
+        线路里照样显示 —— 用户要的是"许搜给几种就出几条"，能不能播另外提示。"""
+        known = {"quark", "uc", "123", "baidu"}
+        extra = pans.setdefault("__extra", [])
+        for k, url in (lk or {}).items():
+            if k in known or not url:
+                continue
+            lab = self.PAN_LABEL.get(k, k)
+            if (lab, url) not in extra:
+                extra.append((lab, url))
+
     def _build_vod(self, vod_id, title, pic, content, pans):
         uc_lines, quark_lines, p123_lines = [], [], []
         uc_ref = []          # 主 UC 线路的【集号】序列（夸克线路按它对齐显示）
@@ -2314,7 +2464,11 @@ class Spider(Spider):
         for i, (cnt, urls) in enumerate(sorted(bd_lines, key=lambda x: -x[0])):
             play_from.append(f"百度网盘{cnt}集#{i + 1}")
             play_url.append(urls)
-        # 百度/迅雷/天翼/阿里/移动 均需登录转存，不支持免登直链，直接不出线路
+        # 其余网盘（115/迅雷/天翼/阿里/移动/光鸭…）：整条分享出一条线路，
+        # 点击时给准确提示（这些要账号，jar 里也是走配置中心的 cookie）
+        for lab, link in pans.get("__extra", []):
+            play_from.append("%s（整条）" % lab)
+            play_url.append("整条分享$R~%s~%s" % (lab, quote(link, safe="")))
         if not play_from:
             play_from, play_url = ["提示"], ["UC/夸克/123分享已失效（或仅有百度等需登录网盘），请返回换一条$none"]
         return {"vod_id": vod_id, "vod_name": title, "vod_pic": pic, "vod_content": content,
@@ -2477,12 +2631,12 @@ class Spider(Spider):
 
     # ---------- 播放：UC 三级回退 + 123 直链 ----------
     def _ck_hint(self, kind):
-        """游客通道被关时，明确告诉用户该去哪填 Cookie（而不是含糊的“获取失败”）。"""
+        """游客通道被关时，直接告诉用户去配置中心扫码，而不是含糊的“获取失败”。"""
         ck = self.quark.cookie if kind == "夸克" else self.uc.cookie
         if ck:
             return ""
-        key = "quark_cookie" if kind == "夸克" else "uc_cookie"
-        return "%s 需要登录 Cookie：请点本站「配置」填入 %s 后重试（夸克已关闭游客直链）" % (kind, key)
+        return ("%s 已关闭游客直链：请到【配置中心】扫码登录%s账号，"
+                "登录后本线路自动可用（不用再改接口）" % (kind, kind))
 
     def playerContent(self, flag, play_id, vipFlags):
         # 推送直链的三条线路（对齐 jar Push 站）
@@ -2523,6 +2677,16 @@ class Spider(Spider):
             return {"parse": 0, "msg": "该网盘需登录，暂不支持免登播放"}
         if play_id.endswith(".htm") or "分享$" in flag + play_id or play_id == "none":
             return {"parse": 0, "msg": "该分享解析失败或为需登录网盘，请重试或换线路"}
+        if play_id.startswith("R~"):
+            # 115/迅雷/天翼/阿里/移动/光鸭：只能给整条分享，播不了要说清原因
+            try:
+                _, lab, enc = play_id.split("~", 2)
+                link = unquote(enc)
+            except Exception:
+                lab, link = "该网盘", ""
+            return {"parse": 0, "msg": (
+                "%s 盘没有免登直链：请到【配置中心】扫码登录%s账号后重试，"
+                "或改用夸克/UC/百度线路" % (lab, lab))}
         if play_id.startswith("B~"):
             # 百度：fid+shareid+uk+surl+pwd（直链要登录 cookie）
             try:
@@ -2532,8 +2696,8 @@ class Spider(Spider):
                     return {"parse": 0, "url": dl,
                             "header": {"User-Agent": PC_UA, "Referer": "https://pan.baidu.com/"}}
                 if not self.baidu.cookie:
-                    return {"parse": 0, "msg": "百度盘已关闭游客直链：请到「配置」填 baidu_cookie（百度账号），或改用夸克线路"}
-                return {"parse": 0, "msg": "百度直链没取到（cookie 可能过期），请更新 baidu_cookie 或改用夸克线路"}
+                    return {"parse": 0, "msg": "百度盘已关闭游客直链：请到【配置中心】扫码登录百度账号，或改用夸克线路"}
+                return {"parse": 0, "msg": "百度直链没取到（账号可能过期），请到【配置中心】重新扫码登录百度，或改用夸克线路"}
             except Exception as e:
                 return {"parse": 0, "msg": f"百度解析失败: {e}"}
         if play_id.startswith("Q~"):
