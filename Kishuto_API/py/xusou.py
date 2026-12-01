@@ -1671,8 +1671,8 @@ class Spider(Spider):
     def _vod_home(self, it):
         """首页版块项 -> vod（无 id，按名字在详情里找资源）"""
         name, pic = it.get("t") or "", it.get("pic") or ""
-        enc = base64.urlsafe_b64encode(
-            json.dumps([name, pic], ensure_ascii=False).encode("utf-8")).decode("utf-8").rstrip("=")
+        # 只编码剧名（海报 URL 太长，塞进 vod_id 会被部分客户端截断）
+        enc = base64.urlsafe_b64encode(name.encode("utf-8")).decode("utf-8").rstrip("=")
         vid = "xusou@q" + enc
         try:
             self._title_cache[vid] = name
@@ -1850,10 +1850,9 @@ class Spider(Spider):
         if body.startswith("q"):
             # 首页版块项只有名字没有 id：先查官方资源库，查不到再走全网搜转存
             try:
-                raw = base64.urlsafe_b64decode(
+                name = base64.urlsafe_b64decode(
                     body[1:] + "=" * (-len(body[1:]) % 4)).decode("utf-8")
-                arr = json.loads(raw)
-                name, pic = arr[0], arr[1]
+                pic = (self._pic_map() or {}).get(name, "")
             except Exception:
                 name, pic = title, ""
             name = name or title
