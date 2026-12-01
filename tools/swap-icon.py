@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""按北京时间「一天换一个图标」：奇数天用图标 A，偶数天用图标 B。
+"""按北京时间「一天换一个图标」：奇数天图标 A，偶数天图标 B。
 
 起始日 2026-11-30 记为第 1 天（图标 A）。
-由 .github/workflows/daily-icon.yml 每天 00:05(北京) 自动执行；
-也可以在本地直接跑，不带参数即按当天日期处理。
+
+两个关键点，专治「json 换了但客户端还是旧图」：
+1) 图标地址带 ?d=YYYYMMDD，每天地址都不同 —— 客户端、国内加速代理、
+   GitHub CDN 的图片缓存全部必然失效，一定重新下载。
+2) 工作流每小时跑一次而不是每天一次 —— GitHub 的定时任务经常延迟
+   几小时甚至整天跳过，每小时幂等校正才能保证当天一定生效。
+
+由 .github/workflows/daily-icon.yml 自动执行；也可以本地直接跑。
 
 用法:
     python3 tools/swap-icon.py            # 按当天
@@ -38,7 +44,9 @@ def bj_today():
 def pick(day=None):
     day = day or bj_today()
     idx = (day - START).days % 2
-    return (ICON_A if idx == 0 else ICON_B), idx, day
+    url = ICON_A if idx == 0 else ICON_B
+    # 破缓存：地址每天唯一
+    return url + "?d=" + day.strftime("%Y%m%d"), idx, day
 
 
 def patch(path, url):
@@ -66,8 +74,8 @@ def main():
         day = datetime.date.fromisoformat(sys.argv[1])
     url, idx, day = pick(day)
     changed = [f for f in FILES if patch(f, url)]
-    print("北京时间 %s | 第 %d 天 | 图标 %s" % (day, idx + 1, url.rsplit("/", 1)[-1]))
-    print("改动文件:", changed if changed else "无（已经是目标图标）")
+    print("北京时间 %s | 第 %d 天 | %s" % (day, idx + 1, url))
+    print("改动文件:", changed if changed else "无（已经是今天的图标）")
     return 0
 
 

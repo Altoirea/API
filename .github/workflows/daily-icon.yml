@@ -2,8 +2,10 @@ name: daily-icon
 
 on:
   schedule:
-    # UTC 16:05 == 北京时间 00:05，每天换一次图标
-    - cron: "5 16 * * *"
+    # 每小时第 5 分钟校正一次（幂等：当天已正确就什么都不做）。
+    # 原来一天只跑一次，GitHub 的定时任务延迟/跳过时会整天不换，
+    # 改成每小时兜底后，最晚 1 小时内一定生效。
+    - cron: "5 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -16,11 +18,15 @@ concurrency:
 jobs:
   swap:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
       - name: 切换当天图标
-        run: python3 tools/swap-icon.py
+        run: |
+          export TZ=Asia/Shanghai
+          date "+现在北京时间 %F %T"
+          python3 tools/swap-icon.py
 
       - name: 提交
         run: |
