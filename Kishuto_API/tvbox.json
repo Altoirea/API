@@ -1,5 +1,5 @@
 {
-  "spider": "https://gh-proxy.org/https://raw.githubusercontent.com/Altoirea/API/main/Kishuto_API/spider-tbox-20261123.jar;md5;0849170e6cb02b6096dd2bf3d736677b",
+  "spider": "https://gh-proxy.org/https://raw.githubusercontent.com/Altoirea/API/main/Kishuto_API/spider-tbox-20261202.jar;md5;30791171245e4ff3c53ff7195400ba6f",
   "logo": "https://gh-proxy.org/https://raw.githubusercontent.com/Altoirea/API/main/icons/kishuto-live2.gif?d=20261201",
   "icon": "https://gh-proxy.org/https://raw.githubusercontent.com/Altoirea/API/main/icons/kishuto-live2.gif?d=20261201",
   "sites": [
@@ -111,18 +111,14 @@
       "key": "xusou",
       "name": "⓿许搜〖网盘〗",
       "type": 3,
-      "api": "https://gh-proxy.org/https://raw.githubusercontent.com/Altoirea/API/main/Kishuto_API/py/xusou.py?v=20261202c",
+      "api": "csp_Xusou",
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 1,
-      "changeable": 1,
       "ext": {
-        "uc_cookie": "",
-        "quark_cookie": "",
-        "baidu_cookie": "",
-        "accel": "1",
-        "accel_thread": "96",
-        "fast": "1"
+        "site": [
+          "https://xusou.cn"
+        ]
       },
       "timeout": 25,
       "group": "网盘"
