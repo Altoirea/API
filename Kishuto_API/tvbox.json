@@ -26,41 +26,6 @@
       "group": "工具"
     },
     {
-      "key": "Kishuto",
-      "name": "◎Kishuto 聚合〖Py〗",
-      "type": 3,
-      "api": "https://gh-proxy.org/https://raw.githubusercontent.com/Altoirea/API/main/Py-Online/tv/20261117.181436/Kishuto.py",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1,
-      "ext": "",
-      "group": "聚合"
-    },
-    {
-      "key": "xifan",
-      "name": "◎稀饭聚合〖Py〗",
-      "type": 3,
-      "api": "https://gh-proxy.org/https://raw.githubusercontent.com/Altoirea/API/main/Py-Online/tv/20261111.231907/xifan.py",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1,
-      "ext": {
-        "detail_budget": 4
-      },
-      "group": "动漫"
-    },
-    {
-      "key": "山楂4K",
-      "name": "◎山楂〖4K解析站〗",
-      "type": 3,
-      "api": "csp_AppSHANZ",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1,
-      "changeable": 1,
-      "group": "4K专区"
-    },
-    {
       "key": "河豚4K",
       "name": "◎河豚〖4K解析站〗",
       "type": 3,
@@ -460,17 +425,6 @@
       },
       "timeout": 20,
       "group": "APP影视"
-    },
-    {
-      "key": "觅盘",
-      "name": "❁觅盘〖盘搜〗",
-      "type": 3,
-      "api": "csp_MiPan",
-      "searchable": 1,
-      "quickSearch": 0,
-      "filterable": 0,
-      "timeout": 20,
-      "group": "网盘"
     }
   ],
   "parses": [
