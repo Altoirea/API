@@ -122,11 +122,10 @@
       "key": "米诺",
       "name": "②米诺〖APP〗",
       "type": 3,
-      "api": "csp_AppMN",
-      "jar": "https://gh-proxy.org/https://raw.githubusercontent.com/Altoirea/API/main/Kishuto_API/jar/app.jar;md5;332db0deb08c02e485516a89e8aacec6",
+      "api": "https://gh-proxy.org/https://raw.githubusercontent.com/Altoirea/API/main/Py-Online/tv/20261204.1956/mino.py",
       "searchable": 1,
       "quickSearch": 1,
-      "filterable": 0,
+      "filterable": 1,
       "timeout": 20,
       "group": "APP影视"
     },
