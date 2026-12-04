@@ -46,6 +46,16 @@
       "group": "4K专区"
     },
     {
+      "key": "青空次元",
+      "name": "青空次元",
+      "type": 3,
+      "api": "https://gh-proxy.org/https://raw.githubusercontent.com/Altoirea/API/main/Py-Online/tv/20261204.1846/sorani.py",
+      "group": "动漫",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1
+    },
+    {
       "key": "稀饭动漫",
       "name": "☃稀饭动漫〖日漫〗",
       "type": 3,
