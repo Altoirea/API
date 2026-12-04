@@ -26,24 +26,14 @@
       "group": "工具"
     },
     {
-      "key": "河豚4K",
-      "name": "◎河豚〖4K解析站〗",
+      "key": "dmgh",
+      "name": "动漫共和",
       "type": 3,
-      "api": "csp_AppHT",
+      "api": "https://gh-proxy.org/https://raw.githubusercontent.com/Altoirea/API/main/Py-Online/tv/20261204.1920/dmgh.py",
+      "group": "动漫",
       "searchable": 1,
       "quickSearch": 1,
-      "filterable": 1,
-      "group": "4K专区"
-    },
-    {
-      "key": "影探4K",
-      "name": "◎影探4K〖4K解析站〗",
-      "type": 3,
-      "api": "https://gh-proxy.org/https://raw.githubusercontent.com/Altoirea/API/main/Kishuto_API/py/yingtan4k.py",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1,
-      "group": "4K专区"
+      "filterable": 1
     },
     {
       "key": "青空次元",
@@ -81,6 +71,26 @@
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 1
+    },
+    {
+      "key": "河豚4K",
+      "name": "◎河豚〖4K解析站〗",
+      "type": 3,
+      "api": "csp_AppHT",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
+      "group": "4K专区"
+    },
+    {
+      "key": "影探4K",
+      "name": "◎影探4K〖4K解析站〗",
+      "type": 3,
+      "api": "https://gh-proxy.org/https://raw.githubusercontent.com/Altoirea/API/main/Kishuto_API/py/yingtan4k.py",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
+      "group": "4K专区"
     },
     {
       "key": "xusou",
