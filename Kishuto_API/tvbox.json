@@ -27,7 +27,7 @@
     },
     {
       "key": "dmgh",
-      "name": "动漫共和",
+      "name": "☃动漫共和〖动漫〗",
       "type": 3,
       "api": "https://gh-proxy.org/https://raw.githubusercontent.com/Altoirea/API/main/Py-Online/tv/20261204.1920/dmgh.py",
       "group": "动漫",
@@ -37,7 +37,7 @@
     },
     {
       "key": "青空次元",
-      "name": "青空次元",
+      "name": "☃青空次元〖动漫〗",
       "type": 3,
       "api": "https://gh-proxy.org/https://raw.githubusercontent.com/Altoirea/API/main/Py-Online/tv/20261204.1846/sorani.py",
       "group": "动漫",
@@ -47,7 +47,7 @@
     },
     {
       "key": "稀饭动漫",
-      "name": "☃稀饭动漫〖日漫〗",
+      "name": "☃稀饭动漫〖动漫〗",
       "type": 3,
       "api": "https://gh-proxy.org/https://raw.githubusercontent.com/Altoirea/API/main/Py-Online/tv/20261111.231907/xifan.py",
       "group": "动漫",
@@ -63,7 +63,7 @@
     },
     {
       "key": "GiriGiri",
-      "name": "☃GiriGiri爱动漫〖日漫〗",
+      "name": "☃GiriGiri爱动漫〖动漫〗",
       "type": 3,
       "api": "https://gh-proxy.org/https://raw.githubusercontent.com/Altoirea/API/main/Kishuto_API/py/girigiri.py",
       "group": "动漫",
