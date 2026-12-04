@@ -49,14 +49,9 @@
       "key": "稀饭动漫",
       "name": "☃稀饭动漫〖动漫〗",
       "type": 3,
-      "api": "https://gh-proxy.org/https://raw.githubusercontent.com/Altoirea/API/main/Py-Online/tv/20261111.231907/xifan.py",
+      "api": "https://gh-proxy.org/https://raw.githubusercontent.com/Altoirea/API/main/Py-Online/tv/20261204.1956/xifan.py",
       "group": "动漫",
-      "ext": {
-        "lines": [
-          "xf"
-        ],
-        "detail_budget": 3
-      },
+      "ext": {},
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 1
@@ -65,7 +60,7 @@
       "key": "GiriGiri",
       "name": "☃GiriGiri爱动漫〖动漫〗",
       "type": 3,
-      "api": "https://gh-proxy.org/https://raw.githubusercontent.com/Altoirea/API/main/Kishuto_API/py/girigiri.py",
+      "api": "https://gh-proxy.org/https://raw.githubusercontent.com/Altoirea/API/main/Py-Online/tv/20261204.1956/girigiri.py",
       "group": "动漫",
       "ext": "",
       "searchable": 1,
